@@ -1,1 +1,44 @@
+name: Informe diario de mercados
 
+on:
+  # El cron de GitHub va en UTC y no entiende de horario de verano, así que se
+  # programan dos horas y el script descarta la que no toca. En invierno vale
+  # la de 05:15 y en verano la de 04:15: las dos caen a las 06:15 en España.
+  schedule:
+    - cron: "15 5 * * 1-5"
+    - cron: "15 4 * * 1-5"
+  # Botón para lanzarlo a mano desde la pestaña Actions
+  workflow_dispatch:
+
+jobs:
+  informe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Generar y enviar el informe
+        env:
+          TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_USUARIO:     ${{ secrets.SMTP_USUARIO }}
+          SMTP_CLAVE:       ${{ secrets.SMTP_CLAVE }}
+          CORREO_DESTINO:   ${{ secrets.CORREO_DESTINO }}
+          HORA_LOCAL: "6"
+          # En ejecución manual no se mira la hora
+          FORZAR: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+        run: python informe.py
+
+      - name: Guardar el informe como artefacto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe
+          path: informe.html
+          if-no-files-found: ignore
